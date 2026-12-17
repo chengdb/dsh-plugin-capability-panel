@@ -94,6 +94,33 @@ export function apply(ctx: any, config: Config = {}) {
     overrides: overridesRaw,
     imports,
   });
+  // MCP 探测宿主懒工厂：优先复用宿主 McpServerManager 已注册的 mcpClientHost
+  // 服务（ctx.get 不经注入解析、不会撞名）；只有宿主没提供时才退回自建
+  // McpClientHost（探测不注册工具、不占 serverName）。自建失败（旧副本无
+  // McpClientHost / 宿主 loader 缺失）时清掉缓存，下次点击重试；manager 把
+  // reject 归类为 unavailable。
+  let probeHostPromise: Promise<any> | undefined;
+  const getProbeHost = (): Promise<any> => {
+    if (probeHostPromise === undefined) {
+      const pending = (async () => {
+        const existing = ctx.get?.("mcpClientHost");
+        if (existing) return existing;
+        const mod = await loader.mcpClientModule();
+        const HostCtor = mod?.McpClientHost;
+        if (typeof HostCtor !== "function") {
+          throw new Error("bundled mcp-client copy has no McpClientHost; MCP probe unavailable");
+        }
+        const fiber = ctx.plugin(HostCtor);
+        await fiber;
+        return ctx.mcpClientHost;
+      })();
+      void pending.catch(() => {
+        if (probeHostPromise === pending) probeHostPromise = undefined;
+      });
+      probeHostPromise = pending;
+    }
+    return probeHostPromise;
+  };
   const overrides = {
     ...overridesRaw,
     toggle: async (input: OverrideToggleInput) => {
@@ -106,7 +133,7 @@ export function apply(ctx: any, config: Config = {}) {
   };
   const service: CapabilityPanelService = {
     skills: createService(ctx, config),
-    mcp: createMcpManager({ dshHome: config.dshHome, agentsHome: config.agentsHome }, loader, overrides, imports),
+    mcp: createMcpManager({ dshHome: config.dshHome, agentsHome: config.agentsHome, probeHost: getProbeHost }, loader, overrides, imports),
     quickMessages: createQuickMessagesManager({ dshHome: config.dshHome, agentsHome: config.agentsHome }, overrides, imports),
     overrides,
   };
@@ -150,7 +177,18 @@ export { readMcpFile, writeMcpFile, sanitizeServerName, toClientConfig, validate
 export { globalQuickMessagesFile, projectQuickMessagesFile } from "./quick-messages/paths.js";
 export { readQuickMessagesFile, writeQuickMessagesFile, validateQuickMessage } from "./quick-messages/config-file.js";
 export type { SkillSummaryView, SkillSpec, SkillFormat, WritableScope, InvocationPolicy } from "./skills/types.js";
-export type { McpScope, McpServerEntry, McpServerView, McpListResult, McpStatusView, McpMountState } from "./mcp/types.js";
+export type {
+  McpScope,
+  McpServerEntry,
+  McpServerView,
+  McpListResult,
+  McpStatusView,
+  McpMountState,
+  McpToolsResult,
+  McpToolsSuccess,
+  McpToolsFailure,
+  McpProbeStage,
+} from "./mcp/types.js";
 export type {
   QuickScope,
   QuickMessageEntry,

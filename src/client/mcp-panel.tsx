@@ -14,13 +14,13 @@
  */
 
 import { useMemo, useState } from "react";
-import type { CapabilityPanelApi, ClientMcpServer, McpApi, OpResult } from "./api.js";
+import type { CapabilityPanelApi, ClientMcpServer, ClientMcpTools, McpApi, OpResult } from "./api.js";
 import { summarizeEntry, transportOf, validateEntry } from "../mcp/entry-util.js";
 import type { McpScope, McpServerEntry } from "../mcp/types.js";
 import { Modal } from "./modal.js";
 import { SkpSelect } from "./select.js";
 import { hasWorkspaceLabel, useAsyncList, ZoneTabs, type PanelZone } from "./panel-common.js";
-import { aggregateMounts, MOUNT_LABEL, type MountInfo } from "./mcp-common.js";
+import { aggregateMounts, MOUNT_LABEL, PROBE_STAGE_LABEL, type MountInfo, type ProbeView } from "./mcp-common.js";
 
 /** 复合行 id：同一个 key 可能同时存在于 project 与 global 两个作用域。 */
 function rowId(server: Pick<ClientMcpServer, "scope" | "key">): string {
@@ -213,9 +213,9 @@ export function McpView({ api, workspace }: { api: CapabilityPanelApi; workspace
                     <span className="skp-row-meta">
                       <span className="skp-tag skp-tag-flat">{server.transport}</span>
                       {!server.enabled && <span className="skp-tag skp-tag-readonly">已禁用</span>}
-                      {/* 启用但挂载异常的实时信号：失败红 / 冲突橙（tooltip 里有详情）。 */}
+                      {/* 启用但挂载异常的实时信号：失败红（tooltip 里有详情）。
+                          同名占用（宿主常驻/先挂实例）在 loader 已计为挂载成功，无警示。 */}
                       {server.enabled && mount?.state === "failed" && <span className="skp-tag skp-tag-error">挂载失败</span>}
-                      {server.enabled && mount?.state === "conflict" && <span className="skp-tag skp-tag-warn">冲突</span>}
                       {server.shadowed && <span className="skp-tag skp-tag-directory">被遮蔽</span>}
                     </span>
                     <span className="skp-row-desc">{server.summary}</span>
@@ -244,6 +244,8 @@ export function McpView({ api, workspace }: { api: CapabilityPanelApi; workspace
                 onToggle={() => onToggle(selectedServer)}
                 onDelete={() => onDelete(selectedServer)}
                 onImport={() => void onImport(selectedServer)}
+                onReconnect={async () => runOp(mcpApi.reconnect({ scope: selectedServer.scope, key: selectedServer.key }))}
+                onProbe={() => mcpApi.tools({ scope: selectedServer.scope, key: selectedServer.key })}
               />
             ) : (
               <div className="skp-detail-empty">选择一个服务器查看详情，或新增一个。</div>
@@ -296,6 +298,8 @@ function McpDetail({
   onToggle,
   onDelete,
   onImport,
+  onReconnect,
+  onProbe,
 }: {
   server: ClientMcpServer;
   mount?: MountInfo;
@@ -307,6 +311,10 @@ function McpDetail({
   onToggle(): void;
   onDelete(): void;
   onImport(): void;
+  /** 强制重连：触发所在作用域的 loader reload（await 到重挂完成）。 */
+  onReconnect(): Promise<boolean>;
+  /** 一次性探测：真连接 + listTools 后立即关闭（失败返回失败原因，不抛异常）。 */
+  onProbe(): Promise<ClientMcpTools>;
 }) {
   const isGlobal = server.scope === "global";
   /** 项目区里来自全局导入的副本（条目带导入标记）：徽标按"出身"标「全局」。 */
@@ -315,6 +323,47 @@ function McpDetail({
   const isReference = server.reference === true;
   /** 移除按钮文案：全局导入的副本 = 「移出」（全局原版仍在全局区）；其余 = 「删除」。 */
   const removeVerb = imported ? "移出" : "删除";
+  // 工具列表展开态 + 探测状态机（idle → loading → ok/fail）。卸载即丢，
+  // 不跨条目缓存——探测是「用户点开才做」的一次性动作。
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [probe, setProbe] = useState<ProbeView>({ phase: "idle" });
+  const [reconnecting, setReconnecting] = useState(false);
+
+  /** 展开工具列表：首次展开触发一次性探测（真连接 + listTools 后立即关闭）。 */
+  const toggleTools = () => {
+    const next = !toolsOpen;
+    setToolsOpen(next);
+    if (next) void runProbe();
+  };
+
+  /** 一次性探测（也可由「重试」触发）：单次连接，不自动重试。 */
+  const runProbe = async () => {
+    setProbe({ phase: "loading" });
+    const result = await onProbe();
+    setProbe(
+      result.ok
+        ? {
+            phase: "ok",
+            ...(result.serverInfo !== undefined ? { serverInfo: result.serverInfo } : {}),
+            toolNames: result.toolNames,
+            truncated: result.truncated,
+            durationMs: result.durationMs,
+          }
+        : { phase: "fail", stage: result.stage, message: result.message, durationMs: result.durationMs },
+    );
+  };
+
+  /** 强制重连：转圈覆盖整段 reload 时长；失败把错误写进探测区显示。 */
+  const runReconnect = async () => {
+    setReconnecting(true);
+    setProbe({ phase: "idle" });
+    try {
+      await onReconnect();
+    } finally {
+      setReconnecting(false);
+    }
+  };
+
   return (
     <div className="skp-detail-card">
       {/* 头部：标题 + 归属徽标。徽标按"出身"显示：与全局同源的项目区条目
@@ -412,7 +461,19 @@ function McpDetail({
         >
           {confirmingDelete ? `确认${removeVerb}？` : removeVerb}
         </button>
+        {/* 强制重连：触发所在作用域的重挂载（粒度是整个作用域，期间正在
+            进行的工具调用会被打断——与启停切换同级的影响）。 */}
+        <button
+          type="button"
+          className="skp-btn"
+          disabled={reconnecting}
+          title="重新读取配置并重挂载此作用域的连接（进行中的工具调用会被打断）"
+          onClick={() => void runReconnect()}
+        >
+          {reconnecting ? "重连中…" : "强制重连"}
+        </button>
       </div>
+      <McpToolsSection open={toolsOpen} probe={probe} onToggle={toggleTools} onRetry={() => void runProbe()} />
       <dl className="skp-detail-fields">
         <dt>命名空间</dt>
         <dd>mcp__{server.serverName}__*</dd>
@@ -445,6 +506,84 @@ function McpDetail({
           </>
         )}
       </dl>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// 工具列表（一次性探测）
+// ---------------------------------------------------------------------------
+
+/** 展开条默认显示的工具名数量；超出折叠为「还有 N 个」。 */
+const TOOLS_PREVIEW = 8;
+
+/**
+ * 详情卡内的工具列表区：折叠条「工具列表 · N 个」+ 展开后的工具名网格。
+ * 数据来自 mcp.tools 一次性探测（真连接 + listTools 后立即关闭，不注册
+ * 工具、不占 serverName，禁用条目也能探）。探测失败在展开区内显示阶段
+ * + 原文（探测有 10s 超时，网关死地址会等满 10s 再报连接失败）。
+ */
+function McpToolsSection({
+  open,
+  probe,
+  onToggle,
+  onRetry,
+}: {
+  open: boolean;
+  probe: ProbeView;
+  onToggle(): void;
+  onRetry(): void;
+}) {
+  const [showAll, setShowAll] = useState(false);
+  const loading = probe.phase === "loading";
+  const summary =
+    probe.phase === "ok"
+      ? `工具列表 · ${probe.toolNames.length}${probe.truncated ? "+" : ""} 个`
+      : probe.phase === "fail"
+        ? `工具列表 · 探测失败`
+        : "工具列表";
+  return (
+    <div className="skp-detail-fields" style={{ marginBottom: 18 }}>
+      <button
+        type="button"
+        className="skp-btn"
+        aria-expanded={open}
+        disabled={loading && !open}
+        onClick={onToggle}
+        style={{ alignSelf: "flex-start", marginBottom: 10 }}
+      >
+        {loading ? "探测中…" : open ? `收起 ${summary}` : `${summary}（点击探测）`}
+      </button>
+      {open && (
+        <>
+          {probe.phase === "loading" && <div className="skp-status" style={{ padding: "0 0 14px" }}>正在连接并列出工具（最长 10 秒）…</div>}
+          {probe.phase === "ok" && (
+            <>
+              <div className="skp-tools">
+                {(showAll ? probe.toolNames : probe.toolNames.slice(0, TOOLS_PREVIEW)).map((name) => (
+                  <span key={name} className="skp-tools-item">
+                    {name}
+                  </span>
+                ))}
+                {!showAll && probe.toolNames.length > TOOLS_PREVIEW && (
+                  <button type="button" className="skp-tools-item is-more" onClick={() => setShowAll(true)}>
+                    还有 {probe.toolNames.length - TOOLS_PREVIEW} 个…
+                  </button>
+                )}
+              </div>
+              {probe.truncated && <div className="skp-tools-more">工具数超出单次返回上限，仅显示前 {probe.toolNames.length} 个。</div>}
+            </>
+          )}
+          {probe.phase === "fail" && (
+            <div className="skp-tools-more" style={{ color: "var(--skp-error)" }}>
+              {PROBE_STAGE_LABEL[probe.stage] ?? probe.stage}（{probe.durationMs}ms）：{probe.message}
+              <button type="button" onClick={onRetry} style={{ marginLeft: 8 }}>
+                重试
+              </button>
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 }
@@ -861,13 +1000,10 @@ function McpJsonImport({
   const doAdd = async () => {
     setBusy(true);
     setOpErrors([]);
-    const failures: string[] = [];
-    let added = 0;
-    for (const { key, entry } of addable) {
-      const result = await api.upsert({ scope, key, entry });
-      if (result.ok) added += 1;
-      else failures.push(`${key}: ${result.errors.join("; ")}`);
-    }
+    // 一次批量端点落盘全部条目，host 端只在有成功条目时触发一次重挂。
+    const results = await api.upsertMany({ scope, entries: addable.map(({ key, entry }) => ({ key, entry })) });
+    const failures = results.filter((r) => !r.ok).map((r) => `${r.key}: ${r.errors.join("; ")}`);
+    const added = results.length - failures.length;
     onMutated(); // 已写入的部分先刷新列表与冲突检测
     if (failures.length > 0) {
       setOpErrors([`已添加 ${added} 个，失败 ${failures.length} 个：`, ...failures]);

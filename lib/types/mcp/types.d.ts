@@ -113,3 +113,30 @@ export interface McpStatusView {
         error?: string;
     }>;
 }
+/** 探测失败阶段：connect = 连接/协商失败，list = 列工具失败，unavailable = 环境不支持探测。 */
+export type McpProbeStage = "connect" | "list" | "unavailable";
+/** 探测成功：server 自报身份 + 工具名列表。 */
+export interface McpToolsSuccess {
+    ok: true;
+    /** initialize 拿到的 server 身份（SDK 未捕获时缺省）。 */
+    serverInfo?: {
+        name: string;
+        version: string;
+    };
+    /** 工具名列表（超出上限被截断时见 truncated）。 */
+    toolNames: string[];
+    /** 实际工具数超过返回的 toolNames 长度时为 true。 */
+    truncated: boolean;
+    /** 连接 + 列工具的墙钟耗时（毫秒，不含清理）。 */
+    durationMs: number;
+}
+/** 探测失败：归因到阶段，附诊断文本。 */
+export interface McpToolsFailure {
+    ok: false;
+    stage: McpProbeStage;
+    message: string;
+    /** 失败前的墙钟耗时（毫秒）；本地快速失败（如条目不存在）为 0。 */
+    durationMs: number;
+}
+/** 探测结果（tools rpc 的返回值）。 */
+export type McpToolsResult = McpToolsSuccess | McpToolsFailure;

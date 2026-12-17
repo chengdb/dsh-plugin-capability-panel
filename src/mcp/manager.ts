@@ -4,6 +4,8 @@
  *
  * 每次成功写入都会触发一次针对性的 loader reload，让改动无需重启即可在
  * 存活 session 中生效（项目写入只重挂该项目根的 session；全局写入重挂全部）。
+ * 重挂为 fire-and-forget：写操作在落盘后立即返回，重挂由 loader 的会话级
+ * 串行队列在后台完成（reload 内部 allSettled，不会产生未处理的 rejection）。
  *
  * @module dsh-plugin-capability-panel/mcp/manager
  */
@@ -12,17 +14,23 @@ import { findProjectRoot } from "../shared/project-root.js";
 import { withFileLock } from "../shared/file-lock.js";
 import { errMessage } from "../shared/errors.js";
 import { locateConfigFile, removeFiles, type ConfigFileLocation } from "../shared/config-location.js";
-import { readMcpFile, sanitizeServerName, summarizeEntry, transportOf, validateEntry, writeMcpFile } from "./config-file.js";
+import { readMcpFile, sanitizeServerName, summarizeEntry, toClientConfig, transportOf, validateEntry, writeMcpFile } from "./config-file.js";
 import { GLOBAL_MCP_FILE_NAME, globalMcpDirs, projectMcpFile } from "./paths.js";
 import type { OverridesManager } from "../overrides/manager.js";
 import type { ImportsManager } from "../imports/manager.js";
-import type { McpListResult, McpScope, McpServerEntry, McpServerView, McpStatusView } from "./types.js";
+import type { McpListResult, McpScope, McpServerEntry, McpServerView, McpStatusView, McpToolsResult } from "./types.js";
 import type { McpLoader } from "./loader.js";
 
 /** 管理服务的构造依赖。 */
 export interface McpManagerDeps {
   dshHome?: string;
   agentsHome?: string;
+  /**
+   * 探测宿主懒工厂（index.ts 接线）：返回宿主 dsh-mcp-client 的
+   * `McpClientHost` 实例（探测不注册工具、不占 serverName）。缺省或工厂
+   * reject 时 tools() 报 unavailable，不抛异常。
+   */
+  probeHost?: () => Promise<any>;
 }
 
 /** 一次写操作的最小入参（scope + 目标文件定位）。 */
@@ -82,7 +90,11 @@ export function createMcpManager(deps: McpManagerDeps, loader: McpLoader, overri
     }
   }
 
-  /** 执行写入后按作用域重挂：项目只重挂该项目根的 session。 */
+  /**
+   * 执行写入后按作用域重挂：项目只重挂该项目根的 session。
+   * 调用方以 fire-and-forget 方式触发（void reloadFor），本函数永不 reject：
+   * findProjectRoot 为同步逻辑，loader.reload 内部 Promise.allSettled 吞掉单点失败。
+   */
   async function reloadFor(scope: McpScope, cwd?: string): Promise<void> {
     if (scope === "global") {
       await loader.reload();
@@ -180,8 +192,33 @@ export function createMcpManager(deps: McpManagerDeps, loader: McpLoader, overri
       return { ok: true };
     });
     if (!result.ok) return result;
-    await reloadFor(input.scope, input.cwd);
+    void reloadFor(input.scope, input.cwd);
     return { ok: true };
+  }
+
+  /**
+   * 批量新增/覆盖 server（JSON 导入走这里）：逐条执行与 upsert 相同的
+   * 校验与落盘，全部成功后才触发一次 reload（失败条目不触发重挂）。
+   * 单条结果独立返回，调用方可按 key 定位失败原因。
+   */
+  async function upsertMany(input: { scope: McpScope; cwd?: string; entries: Array<{ key: string; entry: McpServerEntry }> }): Promise<Array<McpOpResult & { key: string }>> {
+    const results: Array<McpOpResult & { key: string }> = [];
+    let anyOk = false;
+    for (const { key, entry } of input.entries) {
+      const errors = validateEntry(key, entry);
+      if (errors.length > 0) {
+        results.push({ key, ok: false, errors });
+        continue;
+      }
+      const result = await withLockedFile({ scope: input.scope, cwd: input.cwd, key }, async (servers) => {
+        servers[key] = entry;
+        return { ok: true };
+      });
+      if (result.ok) anyOk = true;
+      results.push({ key, ...result });
+    }
+    if (anyOk) void reloadFor(input.scope, input.cwd);
+    return results;
   }
 
   /** 删除一条 server（不存在时返回错误信息），成功后重挂。
@@ -189,7 +226,7 @@ export function createMcpManager(deps: McpManagerDeps, loader: McpLoader, overri
   async function remove(input: McpWriteInput): Promise<McpOpResult> {
     if (input.scope === "project" && imports !== undefined && input.cwd !== undefined && (await isReference(input.cwd, input.key))) {
       const result = await imports.remove({ cwd: input.cwd, domain: "mcp", name: input.key });
-      if (result.ok) await reloadFor("project", input.cwd);
+      if (result.ok) void reloadFor("project", input.cwd);
       return result;
     }
     const result = await withLockedFile(input, async (servers, readFile) => {
@@ -202,7 +239,7 @@ export function createMcpManager(deps: McpManagerDeps, loader: McpLoader, overri
       return { ok: true };
     });
     if (!result.ok) return result;
-    await reloadFor(input.scope, input.cwd);
+    void reloadFor(input.scope, input.cwd);
     return { ok: true };
   }
 
@@ -224,7 +261,7 @@ export function createMcpManager(deps: McpManagerDeps, loader: McpLoader, overri
   async function setEnabled(input: McpWriteInput & { enabled: boolean }): Promise<McpOpResult> {
     if (input.scope === "project" && imports !== undefined && input.cwd !== undefined && (await isReference(input.cwd, input.key))) {
       const result = await imports.setEnabled({ cwd: input.cwd, domain: "mcp", name: input.key, enabled: input.enabled });
-      if (result.ok) await reloadFor("project", input.cwd);
+      if (result.ok) void reloadFor("project", input.cwd);
       return result;
     }
     const result = await withLockedFile(input, async (servers, readFile) => {
@@ -240,7 +277,7 @@ export function createMcpManager(deps: McpManagerDeps, loader: McpLoader, overri
       return { ok: true };
     });
     if (!result.ok) return result;
-    await reloadFor(input.scope, input.cwd);
+    void reloadFor(input.scope, input.cwd);
     return { ok: true };
   }
 
@@ -274,7 +311,7 @@ export function createMcpManager(deps: McpManagerDeps, loader: McpLoader, overri
     }
     const result = await imports.import({ cwd: input.cwd, domain: "mcp", name: input.key, overwrite: input.overwrite });
     if (!result.ok) return result;
-    await reloadFor("project", input.cwd);
+    void reloadFor("project", input.cwd);
     return { ok: true };
   }
 
@@ -283,7 +320,79 @@ export function createMcpManager(deps: McpManagerDeps, loader: McpLoader, overri
     return loader.status(cwd);
   }
 
-  return { list, upsert, remove, setEnabled, importToProject, status };
+  /**
+   * 解析一条 server 的生效条目：项目原生优先，其次全局（项目级引用的内容
+   * 实时取自同名全局条目，同一出处）。找不到返回 undefined，由调用方报错。
+   */
+  async function resolveEntry(scope: McpScope, cwd: string | undefined, key: string): Promise<McpServerEntry | undefined> {
+    if (scope === "project" && cwd !== undefined) {
+      const projectServers = await readMcpFile(projectMcpFile(cwd)).catch(() => ({}) as Record<string, McpServerEntry>);
+      if (Object.hasOwn(projectServers, key)) return projectServers[key];
+    }
+    const globalServers = await readMcpFile(locationFor("global").readFile).catch(() => ({}) as Record<string, McpServerEntry>);
+    return Object.hasOwn(globalServers, key) ? globalServers[key] : undefined;
+  }
+
+  /**
+   * 一次性探测：真连接 + listTools 后立即关闭。不注册工具、不占 serverName，
+   * 禁用（disabled）条目也能探。失败按阶段分类返回，不抛异常；单次点击
+   * 单次连接，不自动重试。
+   */
+  async function tools(input: McpWriteInput): Promise<McpToolsResult> {
+    if (input.scope === "project" && input.cwd === undefined) {
+      return { ok: false, stage: "connect", message: "project scope requires a workspace path", durationMs: 0 };
+    }
+    const entry = await resolveEntry(input.scope, input.cwd, input.key);
+    if (entry === undefined) {
+      return { ok: false, stage: "connect", message: `no MCP server named "${input.key}"`, durationMs: 0 };
+    }
+    if (deps.probeHost === undefined) {
+      return { ok: false, stage: "unavailable", message: "probe host unavailable", durationMs: 0 };
+    }
+    let host: any;
+    try {
+      host = await deps.probeHost();
+    } catch (error) {
+      return { ok: false, stage: "unavailable", message: errMessage(error), durationMs: 0 };
+    }
+    const config = toClientConfig(input.key, entry, input.cwd);
+    try {
+      // validate 补齐桥接层默认值并拒绝非法字段/模板；失败与 probe 失败一样按阶段归类。
+      const resolved = host.validate(config, ["mcp", input.key]);
+      const result = await host.probe(resolved, { timeoutMs: 10_000 });
+      return result.ok
+        ? {
+            ok: true,
+            ...(result.serverInfo !== undefined ? { serverInfo: result.serverInfo } : {}),
+            toolNames: result.toolNames,
+            truncated: result.truncated === true,
+            durationMs: result.durationMs,
+          }
+        : { ok: false, stage: result.stage === "list" ? "list" : "connect", message: String(result.message), durationMs: result.durationMs };
+    } catch (error) {
+      return { ok: false, stage: "connect", message: errMessage(error), durationMs: 0 };
+    }
+  }
+
+  /**
+   * 强制重连：触发所在作用域的 loader reload（复用启停切换成功后的同一条
+   * 重挂路径）。粒度是整个作用域（该作用域的全部存活 session 重挂），期间
+   * 正在进行的工具调用会被打断——与启停切换同级的影响。await 到重挂完成，
+   * 让界面上的转圈覆盖真实重挂时长。
+   */
+  async function reconnect(input: McpWriteInput): Promise<McpOpResult> {
+    if (input.scope === "project" && input.cwd === undefined) {
+      return { ok: false, errors: ["project scope requires a workspace path"] };
+    }
+    const entry = await resolveEntry(input.scope, input.cwd, input.key);
+    if (entry === undefined) {
+      return { ok: false, errors: [`no MCP server named "${input.key}"`] };
+    }
+    await reloadFor(input.scope, input.cwd);
+    return { ok: true };
+  }
+
+  return { list, upsert, upsertMany, remove, setEnabled, importToProject, status, tools, reconnect };
 }
 
 /** 管理服务的完整类型（构造函数的返回值）。 */

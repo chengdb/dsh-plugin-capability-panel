@@ -60,10 +60,13 @@ export interface PanelRpcService {
     mcp: {
         list(cwd?: string): Promise<unknown>;
         upsert(input: unknown): Promise<unknown>;
+        upsertMany(input: unknown): Promise<unknown>;
         remove(input: unknown): Promise<unknown>;
         setEnabled(input: unknown): Promise<unknown>;
         importToProject(input: unknown): Promise<unknown>;
         status(cwd?: string): unknown;
+        tools(input: unknown): Promise<unknown>;
+        reconnect(input: unknown): Promise<unknown>;
     };
     quickMessages: {
         list(cwd?: string): Promise<unknown>;

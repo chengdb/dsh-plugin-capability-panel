@@ -4,17 +4,25 @@
  *
  * 每次成功写入都会触发一次针对性的 loader reload，让改动无需重启即可在
  * 存活 session 中生效（项目写入只重挂该项目根的 session；全局写入重挂全部）。
+ * 重挂为 fire-and-forget：写操作在落盘后立即返回，重挂由 loader 的会话级
+ * 串行队列在后台完成（reload 内部 allSettled，不会产生未处理的 rejection）。
  *
  * @module dsh-plugin-capability-panel/mcp/manager
  */
 import type { OverridesManager } from "../overrides/manager.js";
 import type { ImportsManager } from "../imports/manager.js";
-import type { McpListResult, McpScope, McpServerEntry, McpStatusView } from "./types.js";
+import type { McpListResult, McpScope, McpServerEntry, McpStatusView, McpToolsResult } from "./types.js";
 import type { McpLoader } from "./loader.js";
 /** 管理服务的构造依赖。 */
 export interface McpManagerDeps {
     dshHome?: string;
     agentsHome?: string;
+    /**
+     * 探测宿主懒工厂（index.ts 接线）：返回宿主 dsh-mcp-client 的
+     * `McpClientHost` 实例（探测不注册工具、不占 serverName）。缺省或工厂
+     * reject 时 tools() 报 unavailable，不抛异常。
+     */
+    probeHost?: () => Promise<any>;
 }
 /** 一次写操作的最小入参（scope + 目标文件定位）。 */
 export interface McpWriteInput {
@@ -38,6 +46,16 @@ export type McpOpResult = {
 export declare function createMcpManager(deps: McpManagerDeps, loader: McpLoader, overrides?: OverridesManager, imports?: ImportsManager): {
     list: (cwd?: string) => Promise<McpListResult>;
     upsert: (input: McpUpsertInput) => Promise<McpOpResult>;
+    upsertMany: (input: {
+        scope: McpScope;
+        cwd?: string;
+        entries: Array<{
+            key: string;
+            entry: McpServerEntry;
+        }>;
+    }) => Promise<Array<McpOpResult & {
+        key: string;
+    }>>;
     remove: (input: McpWriteInput) => Promise<McpOpResult>;
     setEnabled: (input: McpWriteInput & {
         enabled: boolean;
@@ -50,6 +68,8 @@ export declare function createMcpManager(deps: McpManagerDeps, loader: McpLoader
         existed?: boolean;
     }>;
     status: (cwd?: string) => McpStatusView[];
+    tools: (input: McpWriteInput) => Promise<McpToolsResult>;
+    reconnect: (input: McpWriteInput) => Promise<McpOpResult>;
 };
 /** 管理服务的完整类型（构造函数的返回值）。 */
 export type McpManager = ReturnType<typeof createMcpManager>;

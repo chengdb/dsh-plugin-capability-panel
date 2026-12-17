@@ -37,7 +37,7 @@ import {
   useComposerStore,
   useWorkspaceLabel,
 } from "./composer-common.js";
-import { aggregateMounts, MOUNT_LABEL, type MountInfo } from "./mcp-common.js";
+import { aggregateMounts, MOUNT_LABEL, PROBE_STAGE_LABEL, type MountInfo } from "./mcp-common.js";
 
 // ---------------------------------------------------------------------------
 // 模块级开合存储（按钮树与弹层树共享：开合状态 + list 数据槽）
@@ -186,9 +186,10 @@ function switchTitle(server: ClientMcpServer): string {
 
 /**
  * MCP 快捷开关弹层：按 当前项目 / 全局 分组列出 server 名称，每行一个
- * 启用开关（状态仅保留圆点 tooltip）。打开时重拉 list + status（list 写回
- * 数据槽供按钮复用）；Esc 或点击弹层外部关闭（捕获阶段 pointerdown，
- * 只关闭、不拦截该次点击）。
+ * 启用开关（状态仅保留圆点 tooltip）与刷新按钮（一次性探测：真连接 +
+ * listTools 后立即关闭，结果以状态条显示在弹层内）。打开时重拉 list +
+ * status（list 写回数据槽供按钮复用）；Esc 或点击弹层外部关闭（捕获阶段
+ * pointerdown，只关闭、不拦截该次点击）。
  */
 export function ComposerMcpOverlay({ api }: { api: CapabilityPanelApi }) {
   const state = useComposerStore(store);
@@ -198,6 +199,12 @@ export function ComposerMcpOverlay({ api }: { api: CapabilityPanelApi }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | undefined>(undefined);
   const [busyRow, setBusyRow] = useState<string | undefined>(undefined);
+  // 探测区：探测中的行 id + 最近一次探测结果（chip 显示在对应行内，5 秒自动消失；
+  // 同屏只保留一条探测结果，新探测覆盖旧结果并重置 5 秒计时）。
+  const [probingRow, setProbingRow] = useState<string | undefined>(undefined);
+  const [probeNote, setProbeNote] = useState<{ ok: boolean; text: string } | undefined>(undefined);
+  // 探测结果归属行：chip 只渲染在这一行，避免同一 serverName 出现两处时显示错位。
+  const [probeRow, setProbeRow] = useState<string | undefined>(undefined);
   const popRef = useRef<HTMLDivElement>(null);
   const popStyle = useComposerPopStyle(popRef, state.anchor);
 
@@ -229,6 +236,15 @@ export function ComposerMcpOverlay({ api }: { api: CapabilityPanelApi }) {
     };
   }, [api, state.open, state.token, workspace]);
 
+  /** probeNote 的 5 秒倒计时：任何一次结果写入后启动，到时清空 chip。
+   *  必须位于 early return（if (!state.open) return null）之前——React 的
+   *  条件 Hook 违规会让组件渲染时直接抛错（曾导致弹层点不开的回归）。 */
+  useEffect(() => {
+    if (probeNote === undefined) return;
+    const timer = setTimeout(() => setProbeNote(undefined), 5000);
+    return () => clearTimeout(timer);
+  }, [probeNote]);
+
   if (!state.open) return null;
 
   /** 启用/禁用：项目条目写项目配置文件；全局条目切本项目启用/禁用（项目级覆写）。
@@ -241,6 +257,27 @@ export function ComposerMcpOverlay({ api }: { api: CapabilityPanelApi }) {
     if (!result.ok) setError(result.errors.join("; "));
     setBusyRow(undefined);
     refreshComposerMcp();
+  };
+
+  /** 一次性探测（行内刷新按钮）：转圈覆盖整段连接 + listTools 时长。 */
+  const onProbe = async (server: ClientMcpServer) => {
+    const id = rowId(server);
+    setProbingRow(id);
+    setProbeNote(undefined);
+    setProbeRow(id);
+    setError(undefined);
+    try {
+      const result = await api.mcp.tools({ scope: server.scope, key: server.key });
+      setProbeNote(
+        result.ok
+          ? { ok: true, text: `${result.toolNames.length}${result.truncated ? "+" : ""} 个工具 · ${result.durationMs}ms` }
+          : { ok: false, text: `${PROBE_STAGE_LABEL[result.stage] ?? result.stage}：${result.message}` },
+      );
+    } catch (err) {
+      setProbeNote({ ok: false, text: String(err) });
+    } finally {
+      setProbingRow(undefined);
+    }
   };
 
   const project = servers.filter((s) => s.scope === "project");
@@ -268,6 +305,23 @@ export function ComposerMcpOverlay({ api }: { api: CapabilityPanelApi }) {
           }
         />
         <span className="skp-composer-name">{server.key}</span>
+        {probeNote !== undefined && probeRow === id && (
+          <span
+            className={`skp-composer-probe-chip ${probeNote.ok ? "skp-composer-probe-chip-ok" : "skp-composer-probe-chip-fail"}`}
+          >
+            {probeNote.text}
+          </span>
+        )}
+        <button
+          type="button"
+          className="skp-composer-refresh"
+          title="探测工具列表（真连接后立即断开，不改任何配置）"
+          aria-label={`探测 ${server.key} 的工具列表`}
+          disabled={probingRow !== undefined}
+          onClick={() => void onProbe(server)}
+        >
+          {probingRow === id ? "…" : "↻"}
+        </button>
         <label className="skp-switch" title={switchTitle(server)}>
           <input type="checkbox" checked={checked} disabled={busy} onChange={() => void onToggle(server)} />
           <span className="skp-switch-track" />

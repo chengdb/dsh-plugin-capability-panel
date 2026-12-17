@@ -236,7 +236,7 @@ dsh web        # 打开 Web GUI，侧栏底部可见「能力面板」
 也可以直接指向仓库某个版本：
 
 ```powershell
-dsh plugin --profile web add "github:HelloQingTao/dsh-plugin-capability-panel#v1.1.1"
+dsh plugin --profile web add "github:HelloQingTao/dsh-plugin-capability-panel#v1.2.0"
 ```
 
 ## 卸载

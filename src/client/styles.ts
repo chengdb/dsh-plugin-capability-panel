@@ -90,6 +90,12 @@ export const SKP_CSS = `
 .skp-detail-fields dd{margin:0 0 14px;min-width:0;}
 .skp-detail-fields dd+dt{margin-top:6px;padding-top:14px;border-top:1px solid var(--skp-border);}
 .skp-detail-fields dd:last-child{margin-bottom:0;}
+/* MCP 工具列表（详情卡内联展开）：小号代码体网格。 */
+.skp-tools{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px;}
+.skp-tools-item{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:12px;line-height:20px;padding:2px 8px;background:var(--skp-fill);border-radius:6px;color:var(--skp-text-2);}
+.skp-tools-item.is-more{background:transparent;border:1px dashed var(--skp-border);color:var(--skp-text-3);}
+.skp-tools-more{margin:-10px 0 14px;font-size:12px;color:var(--skp-text-3);}
+.skp-tools-more button{border:none;background:none;padding:0;font:inherit;color:var(--skp-link,var(--dsw-alias-link-primary,#4176e6));cursor:pointer;}
 .skp-path{display:inline-block;word-break:break-all;font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:13px;background:var(--skp-fill);border-radius:6px;padding:4px 8px;}
 .skp-detail-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:18px;}
 .skp-form .skp-detail-actions{margin-top:6px;}
@@ -186,7 +192,6 @@ export const SKP_CSS = `
 .skp-composer-dot{flex:none;width:8px;height:8px;border-radius:50%;background:var(--dsw-alias-border-l2,rgba(20,28,40,.16));}
 .skp-composer-dot-mounted{background:var(--dsw-alias-state-success-primary,#189a52);}
 .skp-composer-dot-failed{background:var(--dsw-alias-state-error-primary,#d64545);}
-.skp-composer-dot-conflict{background:var(--dsw-alias-state-warn-primary,#c26a0a);}
 .skp-composer-name{flex:1;min-width:0;font-size:14px;color:var(--dsw-alias-label-primary,#1b1f26);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
 .skp-switch{position:relative;flex:none;width:30px;height:18px;}
 .skp-switch input{position:absolute;inset:0;z-index:1;margin:0;opacity:0;cursor:pointer;}
@@ -199,6 +204,15 @@ export const SKP_CSS = `
 .skp-composer-empty{padding:12px 10px 14px;font-size:13px;line-height:20px;color:var(--dsw-alias-label-dimmed,#9aa3b2);}
 .skp-composer-empty code{font-family:var(--ds-font-family-code,ui-monospace,monospace);font-size:11px;background:var(--dsw-alias-interactive-bg-hover,rgba(20,28,40,.05));border-radius:4px;padding:1px 4px;}
 .skp-composer-banner{margin:2px 6px 4px;padding:6px 8px;border-radius:8px;background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#d64545) 8%,transparent);color:var(--dsw-alias-state-error-primary,#d64545);font-size:12px;line-height:18px;white-space:pre-wrap;}
+.skp-composer-probe-chip{flex:none;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:2px 8px;border-radius:999px;font-size:12px;line-height:16px;}
+.skp-composer-probe-chip-ok{background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#189a52) 10%,transparent);color:var(--dsw-alias-state-success-primary,#189a52);}
+.skp-composer-probe-chip-fail{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#d64545) 8%,transparent);color:var(--dsw-alias-state-error-primary,#d64545);}
+/* 探测结果条：成功=绿底、失败沿用 banner 红底（默认类即红）。 */
+.skp-composer-banner-ok{background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#189a52) 10%,transparent);color:var(--dsw-alias-state-success-primary,#189a52);}
+/* 弹层行内刷新按钮（一次性探测）。 */
+.skp-composer-refresh{flex:none;width:22px;height:22px;display:inline-flex;align-items:center;justify-content:center;border:none;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary,#8a93a3);font-size:14px;line-height:1;cursor:pointer;}
+.skp-composer-refresh:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(20,28,40,.05));color:var(--dsw-alias-label-primary,#1b1f26);}
+.skp-composer-refresh:disabled{opacity:.4;cursor:default;}
 .skp-composer-pop-skills{width:340px;}
 .skp-composer-pop-quick{width:340px;}
 .skp-composer-search{flex:none;width:calc(100% - 8px);height:30px;margin:2px 4px 4px;padding:0 10px;border:1px solid var(--dsw-alias-border-l2,rgba(20,28,40,.08));border-radius:8px;background:transparent;font:inherit;font-size:13px;line-height:20px;color:var(--dsw-alias-label-primary,#1b1f26);outline:none;transition:border-color .15s ease;}

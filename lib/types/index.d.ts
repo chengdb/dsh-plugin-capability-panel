@@ -84,7 +84,7 @@ export { readMcpFile, writeMcpFile, sanitizeServerName, toClientConfig, validate
 export { globalQuickMessagesFile, projectQuickMessagesFile } from "./quick-messages/paths.js";
 export { readQuickMessagesFile, writeQuickMessagesFile, validateQuickMessage } from "./quick-messages/config-file.js";
 export type { SkillSummaryView, SkillSpec, SkillFormat, WritableScope, InvocationPolicy } from "./skills/types.js";
-export type { McpScope, McpServerEntry, McpServerView, McpListResult, McpStatusView, McpMountState } from "./mcp/types.js";
+export type { McpScope, McpServerEntry, McpServerView, McpListResult, McpStatusView, McpMountState, McpToolsResult, McpToolsSuccess, McpToolsFailure, McpProbeStage, } from "./mcp/types.js";
 export type { QuickScope, QuickMessageEntry, QuickMessageView, QuickMessagesListResult, QuickOpResult, } from "./quick-messages/types.js";
 export type { CapabilityDomain, CapabilityOverrides, OverridesSet, OverridesView } from "./overrides/types.js";
 export type { OverridesManager } from "./overrides/manager.js";

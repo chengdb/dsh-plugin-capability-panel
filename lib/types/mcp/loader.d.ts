@@ -47,6 +47,12 @@ export interface McpLoader {
     status(cwd?: string): McpStatusView[];
     /** 重新读配置并重挂匹配的 session（省略 projectRoot 重挂全部）。 */
     reload(projectRoot?: string): Promise<void>;
+    /**
+     * 宿主侧 `@deepseek-ai/dsh-mcp-client` 模块（MCP 探测接线用）。
+     * 回落到自带旧副本（0.1.0-rc.8）时模块上没有 `McpClientHost`，调用方
+     * 应把探测报成 unavailable 而不是抛错。
+     */
+    mcpClientModule(): Promise<any>;
 }
 /** 创建挂载器：注册 agent 生命周期监听 + 存量 agent 补挂。 */
 export declare function createMcpLoader(ctx: any, deps?: McpLoaderDeps): McpLoader;

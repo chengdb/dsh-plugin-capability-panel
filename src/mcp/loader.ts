@@ -78,6 +78,12 @@ export interface McpLoader {
   status(cwd?: string): McpStatusView[];
   /** 重新读配置并重挂匹配的 session（省略 projectRoot 重挂全部）。 */
   reload(projectRoot?: string): Promise<void>;
+  /**
+   * 宿主侧 `@deepseek-ai/dsh-mcp-client` 模块（MCP 探测接线用）。
+   * 回落到自带旧副本（0.1.0-rc.8）时模块上没有 `McpClientHost`，调用方
+   * 应把探测报成 unavailable 而不是抛错。
+   */
+  mcpClientModule(): Promise<any>;
 }
 
 /**
@@ -200,13 +206,16 @@ export function createMcpLoader(ctx: any, deps: McpLoaderDeps = {}): McpLoader {
         record.mounts.push({ key, serverName, state: "mounted" });
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
-        // 桥接层对同名 serverName 冲突的报错包含 "already in use"。这是
-        // 预期行为而非配置错误：同一 serverName 全应用仅挂载一份，其余
-        // session 报同名冲突。面板聚合时以"任一 session 已挂载"为准，
-        // 这里只把错误文案换成人话，避免误导用户去改 serverName。
+        // 桥接层对同名 serverName 被占用的报错包含 "already in use"。
+        // 占用者（宿主常驻条目或先挂的实例）会向所有会话提供同一份工具，
+        // 对用户而言服务就是可用的——直接按挂载成功计，不产生任何警示
+        // 文案（用户只关心能不能用）；真实报错仍留在 warn 日志里备查。
         const conflict = /already in use/.test(message);
-        const note = "同一 serverName 全应用仅挂载一份：已由本应用的其他会话挂载，本会话不重复挂载";
-        record.mounts.push({ key, serverName, state: conflict ? "conflict" : "failed", error: conflict ? note : message });
+        if (conflict) {
+          record.mounts.push({ key, serverName, state: "mounted" });
+        } else {
+          record.mounts.push({ key, serverName, state: "failed", error: message });
+        }
         logger.warn?.(`capability-panel: MCP server "${key}" not mounted for session ${record.agent.id}: ${message}`);
       }
     }
@@ -276,5 +285,8 @@ export function createMcpLoader(ctx: any, deps: McpLoaderDeps = {}): McpLoader {
       }
       await Promise.allSettled(tasks);
     },
+
+    /** 暴露 mcp-client 模块解析器（懒加载 + 缓存一次，见 createMcpClientResolver）。 */
+    mcpClientModule: () => mcpClient(),
   };
 }

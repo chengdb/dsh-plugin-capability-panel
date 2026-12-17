@@ -14,10 +14,13 @@
  * @module dsh-plugin-capability-panel/skills/manager
  */
 
+import { stat } from "node:fs/promises";
+
 import { findProjectRoot } from "../shared/project-root.js";
 import { isGlobalSkillSource, isProjectSkillSource } from "../shared/skill-sources.js";
 import { globalSkillsDir, projectSkillsDir, userAgentsSkillsDir, userClaudeSkillsDir } from "./roots.js";
 import { detectFormat, readSkill, resourceDirectory, skillFilePath } from "./disk.js";
+import type { ParsedSkill } from "./disk.js";
 import { cloneSkill, createSkill, updateSkill, removeSkill, setSkillEnabled, setSkillInvocation, readSkillDetail, listSkillEntries } from "./crud.js";
 import { installFromUrl } from "./download.js";
 import { exportSkillFiles, exportToPath, installFromFiles, installFromPath } from "./transfer.js";
@@ -97,6 +100,34 @@ export function createService(ctx: any, config: { dshHome?: string; agentsHome?:
   const deps = { dshHome: config.dshHome, agentsHome: config.agentsHome };
 
   /**
+   * list 路径的解析缓存：skill 文件内容 → 解析结果（spec+body）。键为文件
+   * 绝对路径；命中条件 mtimeMs + size 双比对——写入一律走 writeSkill（临时
+   * 文件 + rename 原子替换，mtime 必变）或 deleteSkill，缓存随之自动失效，
+   * 不需要显式清理；stat 失败（文件已消失等）回退直读保持原行为。
+   */
+  const parseCache = new Map<string, { mtimeMs: number; size: number; parsed: ParsedSkill }>();
+
+  /** 带 mtime 缓存的 readSkill：面板重拉/轮询高频化后省去重复读盘+解析。 */
+  async function readSkillCached(root: string, name: string, format: SkillFormat): Promise<ParsedSkill | undefined> {
+    const path = skillFilePath(root, name, format);
+    try {
+      const st = await stat(path);
+      const cached = parseCache.get(path);
+      if (cached !== undefined && cached.mtimeMs === st.mtimeMs && cached.size === st.size) return cached.parsed;
+      const parsed = await readSkill(root, name, format);
+      if (parsed === undefined) {
+        parseCache.delete(path);
+        return undefined;
+      }
+      parseCache.set(path, { mtimeMs: st.mtimeMs, size: st.size, parsed });
+      return parsed;
+    } catch {
+      // stat 失败回退直读：readSkill 自身对缺失/解析失败返回 undefined。
+      return readSkill(root, name, format);
+    }
+  }
+
+  /**
    * 面板受管根目录的只读磁盘视图（按名称排序；稳定排序保持同名条目的
    * 优先级：项目根在前、全局根在后）。
    */
@@ -110,7 +141,7 @@ export function createService(ctx: any, config: { dshHome?: string; agentsHome?:
       const readOnly = isReadOnlySource(root.source);
       const loaded = await Promise.all(
         entries.map(async ({ name, format }) => {
-          const parsed = await readSkill(root.path, name, format);
+          const parsed = await readSkillCached(root.path, name, format);
           if (parsed === undefined) return undefined;
           return summaryView({
             name: parsed.spec.name,

@@ -14,15 +14,18 @@ import type {
   CapabilityPanelApi,
   ClientMcpList,
   ClientMcpStatus,
+  ClientMcpTools,
   ClientOverrides,
   ClientQuickMessagesList,
   ClientSkillDetail,
   ClientSkillSummary,
   CreateSkillInput,
   InstallResult,
+  OpResult,
   McpUpsertInput,
   WorkspaceOption,
 } from "./api.js";
+import type { McpScope, McpServerEntry } from "../mcp/types.js";
 
 /** 宿主 RPC 通道结果信封的薄包装（与 remote.ts 的 RpcResult 同构）。 */
 type RawResult = { ok: true; value: unknown } | { ok: false; errors: string[] };
@@ -214,6 +217,13 @@ export function createPanelApi(deps: AdapterDeps): CapabilityPanelApi {
         return rpc("mcp.upsert", { ...input, cwd });
       },
 
+      async upsertMany(input: { scope: McpScope; entries: Array<{ key: string; entry: McpServerEntry }> }): Promise<Array<OpResult & { key: string }>> {
+        const cwd = deps.currentWorkspaceCwd();
+        const result = await rpc("mcp.upsertMany", { ...input, cwd });
+        if (!result.ok) throw new Error(result.errors.join("; "));
+        return result.value as Array<OpResult & { key: string }>;
+      },
+
       async remove(input) {
         const cwd = deps.currentWorkspaceCwd();
         return rpc("mcp.remove", { ...input, cwd });
@@ -237,6 +247,18 @@ export function createPanelApi(deps: AdapterDeps): CapabilityPanelApi {
         const result = await rpc("mcp.status", { cwd });
         if (!result.ok) throw new Error(result.errors.join("; "));
         return result.value as ClientMcpStatus[];
+      },
+
+      /** 一次性探测：解开信封后直接返回宿主的 McpToolsResult 形状。 */
+      async tools(input) {
+        const cwd = deps.currentWorkspaceCwd();
+        return unwrap(await rpc("mcp.tools", { ...input, cwd })) as unknown as ClientMcpTools;
+      },
+
+      /** 强制重连：与服务端同名词条一致，直接返回信封。 */
+      async reconnect(input) {
+        const cwd = deps.currentWorkspaceCwd();
+        return unwrap(await rpc("mcp.reconnect", { ...input, cwd })) as { ok: true } | { ok: false; errors: string[] };
       },
     },
 

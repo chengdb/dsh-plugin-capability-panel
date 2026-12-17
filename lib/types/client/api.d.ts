@@ -244,10 +244,35 @@ export interface McpUpsertInput {
     key: string;
     entry: McpServerEntry;
 }
+/** 一次性探测的结果（与宿主 McpToolsResult 同构；unavailable = 环境不支持探测）。 */
+export type ClientMcpTools = {
+    ok: true;
+    serverInfo?: {
+        name: string;
+        version: string;
+    };
+    toolNames: string[];
+    truncated: boolean;
+    durationMs: number;
+} | {
+    ok: false;
+    stage: "connect" | "list" | "unavailable";
+    message: string;
+    durationMs: number;
+};
 /** MCP 域的面板 API。 */
 export interface McpApi {
     list(): Promise<ClientMcpList>;
     upsert(input: McpUpsertInput): Promise<OpResult>;
+    upsertMany(input: {
+        scope: McpScope;
+        entries: Array<{
+            key: string;
+            entry: McpServerEntry;
+        }>;
+    }): Promise<Array<OpResult & {
+        key: string;
+    }>>;
     remove(input: {
         scope: McpScope;
         key: string;
@@ -272,6 +297,22 @@ export interface McpApi {
     }>;
     /** 当前项目下各 session 的实时挂载状态。 */
     status(): Promise<ClientMcpStatus[]>;
+    /**
+     * 一次性探测：真连接 + listTools 后立即关闭。不注册工具、不占 serverName，
+     * 禁用条目也能探。失败按阶段分类返回（不抛异常）；单次点击单次连接。
+     */
+    tools(input: {
+        scope: McpScope;
+        key: string;
+    }): Promise<ClientMcpTools>;
+    /**
+     * 强制重连：触发所在作用域的重挂载（复用启停切换的同一条路径）。粒度是
+     * 整个作用域，期间正在进行的工具调用会被打断。await 到重挂完成。
+     */
+    reconnect(input: {
+        scope: McpScope;
+        key: string;
+    }): Promise<OpResult>;
 }
 /** 面板视角下的一条快捷消息（跨作用域合并后的视图）。 */
 export interface ClientQuickMessage {

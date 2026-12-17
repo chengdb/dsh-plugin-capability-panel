@@ -44,9 +44,10 @@ export declare function ComposerMcpButton({ api }: {
 }): import("react").JSX.Element;
 /**
  * MCP 快捷开关弹层：按 当前项目 / 全局 分组列出 server 名称，每行一个
- * 启用开关（状态仅保留圆点 tooltip）。打开时重拉 list + status（list 写回
- * 数据槽供按钮复用）；Esc 或点击弹层外部关闭（捕获阶段 pointerdown，
- * 只关闭、不拦截该次点击）。
+ * 启用开关（状态仅保留圆点 tooltip）与刷新按钮（一次性探测：真连接 +
+ * listTools 后立即关闭，结果以状态条显示在弹层内）。打开时重拉 list +
+ * status（list 写回数据槽供按钮复用）；Esc 或点击弹层外部关闭（捕获阶段
+ * pointerdown，只关闭、不拦截该次点击）。
  */
 export declare function ComposerMcpOverlay({ api }: {
     api: CapabilityPanelApi;

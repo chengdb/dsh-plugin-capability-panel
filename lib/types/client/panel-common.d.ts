@@ -32,8 +32,10 @@ export declare function ZoneTabs({ value, onChange }: {
  *
  * `load` 由调用方组装（Skills 直接 list；MCP 把 list+status 合并投影成
  * 单个结果对象；快捷消息 list），返回的结果整体存进 `data`，视图从
- * `data` 派生各自的行/错误。依赖变化（挂载、工作区切换）与显式 `reload()`
- * 都会触发拉取。
+ * `data` 派生各自的行/错误。依赖变化（挂载、工作区切换）触发**完整重拉**
+ * （置 loading、清错误）；写操作后的显式 `reload()` 走 stale-while-revalidate：
+ * 已有数据时静默刷新——界面保留旧数据不闪 loading，新数据到位后原位替换，
+ * 静默刷新失败时保留旧数据不弹错（首次加载仍按原行为报错）。
  *
  * 内部用请求序号守卫：并发触发（连点写操作、工作区快速切换）时只让
  * **最新一次**请求的结果落地，防乱序旧响应覆盖新状态。quick-messages 旧

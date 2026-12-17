@@ -64,10 +64,13 @@ export interface PanelRpcService {
   mcp: {
     list(cwd?: string): Promise<unknown>;
     upsert(input: unknown): Promise<unknown>;
+    upsertMany(input: unknown): Promise<unknown>;
     remove(input: unknown): Promise<unknown>;
     setEnabled(input: unknown): Promise<unknown>;
     importToProject(input: unknown): Promise<unknown>;
     status(cwd?: string): unknown;
+    tools(input: unknown): Promise<unknown>;
+    reconnect(input: unknown): Promise<unknown>;
   };
   quickMessages: {
     list(cwd?: string): Promise<unknown>;
@@ -122,6 +125,8 @@ export async function handleEndpoint(service: PanelRpcService, endpoint: string,
         return { ok: true, value: await service.mcp.list(cwd) };
       case "mcp.upsert":
         return { ok: true, value: await service.mcp.upsert(p) };
+      case "mcp.upsertMany":
+        return { ok: true, value: await service.mcp.upsertMany(p) };
       case "mcp.remove":
         return { ok: true, value: await service.mcp.remove(p) };
       case "mcp.setEnabled":
@@ -130,6 +135,10 @@ export async function handleEndpoint(service: PanelRpcService, endpoint: string,
         return { ok: true, value: await service.mcp.importToProject(p) };
       case "mcp.status":
         return { ok: true, value: service.mcp.status(cwd) };
+      case "mcp.tools":
+        return { ok: true, value: await service.mcp.tools(p) };
+      case "mcp.reconnect":
+        return { ok: true, value: await service.mcp.reconnect(p) };
       case "quick.list":
         return { ok: true, value: await service.quickMessages.list(cwd) };
       case "quick.upsert":
