@@ -10,7 +10,7 @@
  * `<root>/<spec.name>`），目录/文件本身叫什么不重要；frontmatter 解析失败
  * 或名称非法即拒绝安装。
  *
- * @module @chengdb/capability-panel/skills/transfer
+ * @module dsh-plugin-capability-panel/skills/transfer
  */
 
 import { cp, mkdir, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";

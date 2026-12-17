@@ -8,7 +8,7 @@
  * 项目根的探测复用 shared/project-root.ts 的 findProjectRoot，与 skills 域
  * 保持同一套"项目根"判定口径。
  *
- * @module @chengdb/capability-panel/mcp/paths
+ * @module dsh-plugin-capability-panel/mcp/paths
  */
 /** 全局 MCP 配置文件的固定文件名。 */
 export declare const GLOBAL_MCP_FILE_NAME: "mcp.json";

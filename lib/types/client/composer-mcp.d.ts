@@ -23,18 +23,16 @@
  * （.agents/capability-overrides.json，兼容旧位置 `.dsh`，其他项目不受影响），不翻全局配置。
  * 宿主在写操作后自动重挂受影响 session 的连接——不是会话内的临时开关。
  *
- * @module @chengdb/capability-panel/client/composer-mcp
+ * @module dsh-plugin-capability-panel/client/composer-mcp
  */
 import type { CapabilityPanelApi } from "./api.js";
+import type { ComposerAnchor } from "./composer-common.js";
 /** 切换（或显式设置）弹层开合；打开时 bump token 触发弹层重拉。 */
 export declare function setComposerMcpOpen(open?: boolean): void;
 /** 数据已变化（写配置或手动刷新）：bump token，让按钮计数与弹层列表立即重拉。 */
 export declare function refreshComposerMcp(): void;
 /** 记录能力工具组的视口位置（在打开弹层前调用）。 */
-export declare function setComposerMcpAnchor(rect: {
-    right: number;
-    top: number;
-}): void;
+export declare function setComposerMcpAnchor(rect: ComposerAnchor): void;
 /**
  * 小锤子图标按钮：点击开合弹层。无已启用 server 时空心描边（中性灰）；
  * 存在已启用（且未被遮蔽）的 server 时实心填充绿色（成功色，

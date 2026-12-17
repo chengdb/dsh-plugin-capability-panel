@@ -6,7 +6,7 @@
  * 临时名还缺随机后缀，同进程同毫秒并发写同一文件会撞上同一个临时文件名）。
  * 这里收敛成一份，临时名统一带随机后缀。
  *
- * @module @chengdb/capability-panel/shared/atomic-write
+ * @module dsh-plugin-capability-panel/shared/atomic-write
  */
 /**
  * 原子写入一个文本文件（自动创建父目录）。

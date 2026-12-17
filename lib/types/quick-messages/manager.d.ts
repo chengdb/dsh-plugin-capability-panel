@@ -9,7 +9,7 @@
  * 全局 `<agentsHome>/quick-messages.json`），读取兼容旧位置，首次写入时并入
  * 并删除旧文件（见 shared/config-location.ts）。
  *
- * @module @chengdb/capability-panel/quick-messages/manager
+ * @module dsh-plugin-capability-panel/quick-messages/manager
  */
 import type { OverridesManager } from "../overrides/manager.js";
 import type { ImportsManager } from "../imports/manager.js";

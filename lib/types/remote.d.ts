@@ -14,7 +14,7 @@
  * 所有返回值统一包一层 {@link RpcResult} 信封，错误信息收敛进 `errors` 数组，
  * 客户端据此展示而不抛原始异常。
  *
- * @module @chengdb/capability-panel/remote
+ * @module dsh-plugin-capability-panel/remote
  */
 import { CHANNEL } from "./channel.js";
 export { CHANNEL };
@@ -90,24 +90,30 @@ export declare function handleEndpoint(service: PanelRpcService, endpoint: strin
  *
  * **为什么不用 `connection.rpc.handle(...)`**：该 API 的契约（
  * dsh-client-connection 的 `HostConnectionRpc.handle`）正是"注册一个绝对通道
- * 前缀 + 返回 disposer"，本插件此前也这么用；但当前宿主（0.1.5-rc.2）的实现
- * 是 `owner.effect(() => owner.webServer.register(route))`，其中 `owner` 经
- * cordis 的 shadow/origin 绑定解析成 **connection 插件自己的 ctx**（不是调用
- * 方的注入 ctx），而那个 ctx 的 inject 里没有 `webServer`，于是**恒定**抛
+ * 前缀 + 返回 disposer"，本插件此前也这么用；但宿主的实现是
+ * `owner.effect(() => owner.webServer.register(route))`，其中 `owner` 经 cordis
+ * 的 shadow/origin 绑定解析成 **connection 插件自己的 ctx**（不是调用方的注入
+ * ctx），而那个 ctx 的 inject 里没有 `webServer`，于是**恒定**抛
  * `cannot get property "webServer" without inject`。异常发生在 `rpc.handle`
  * 内部，通道静默不挂载，浏览器端在 `/capability-panel/*` 上只拿到
  * frontend-static 兜底的 405。
  *
- * 因此这里改用宿主**公开且文档化**的三个 API 自己挂路由，与 connection 插件
- * 挂 `/api`、api-gateway 挂 WebSocket 升波路由完全同构：
+ * 因此这里改用宿主**公开且文档化**的 API 自己挂路由，与 connection 插件挂
+ * `/api` 完全同构：
  *
- *   - `ctx.inject(["connection", "webServer"], ...)`：等两端服务就位再挂，
- *     早于 webServer 出现就挂会拿不到服务；
- *   - `connection.requestRejection(req)`：宿主的 Host/Origin 信任检查 + 浏览器
- *     会话认证（未认证 401 / 不受信来源 403）；
- *   - `webServer.register({ kind: "prefix", path: CHANNEL, handler })`：注册
- *     前缀路由。注册生命周期挂在**本插件的 fiber** 上（`ctx.effect`），插件
- *     卸载 / 重载即摘除，不会留下旧 handler。
+ *   - `ctx.inject(["webServer"], ...)`：等 webServer 就位再挂，早于它就位时
+ *     挂会拿不到服务；
+ *   - `webServer.register({ kind: "prefix", path, auth: "required", handler })`：
+ *     注册前缀路由。**认证交给宿主**：`auth: "required"` 让 webserver 在进入
+ *     handler 之前先走 `webserver/authorize` waterfall（connection 在那里做
+ *     Host/Origin 信任检查 + 浏览器会话认证，未认证 401 / 不受信来源 403），
+ *     handler 拿到的请求已经过闸门。
+ *
+ *     ⚠️ DSH 0.3 删除了 `connection.requestRejection`（见
+ *     docs/upgrade-guide/v0.2.2-rc.2/connection-page-peer），插件不能再自己调
+ *     认证 API；0.3 起唯一的做法就是声明 `auth`，让宿主挡在前面。
+ *   - 注册生命周期挂在**本插件的 fiber** 上（`ctx.effect`），插件卸载 / 重载
+ *     即摘除，不会留下旧 handler。
  *
  * 线上信封与 `dsh-client-connection` 客户端 `rpc.call` 保持一致（见
  * {@link createChannelRoute}）：请求 `{ type: "client-request", rpcId, method,

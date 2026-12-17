@@ -10,7 +10,7 @@
  * 启停只出现在项目区。写入直接落配置文件，宿主在每次写操作后重挂受影响
  * session 的连接。
  *
- * @module @chengdb/capability-panel/client/mcp-panel
+ * @module dsh-plugin-capability-panel/client/mcp-panel
  */
 import type { CapabilityPanelApi } from "./api.js";
 /**

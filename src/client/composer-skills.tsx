@@ -33,18 +33,22 @@
  * 两个入口是两棵独立的 React 树，开合状态与**列表数据**用模块级存储共享
  * （见 composer-common.ts）：弹层打开时拉取 skill 列表并写回存储的数据槽，
  * 按钮直接从数据槽派生"草稿含口令"状态，避免两棵树各拉一次同一份列表。
- * 按钮的"草稿含 skill 口令"状态随数据修订号（打开弹层）与 owner props 的
- * input 快照（草稿每次编辑都会重渲染工具行）更新。
+ * 按钮的"草稿含 skill 口令"状态随数据修订号（打开弹层）与 session 标准
+ * 套件注入的 `useInput((s) => s.draft)` 订阅更新（草稿每次编辑都会重渲染
+ * 工具行；DSH 0.3 起该槽的 owner props 为空，不再有 `input` 快照）。
  *
- * @module @chengdb/capability-panel/client/composer-skills
+ * @module dsh-plugin-capability-panel/client/composer-skills
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { CapabilityPanelApi, ClientSkillSummary } from "./api.js";
+import type { ComposerAnchor } from "./composer-common.js";
 import { isProjectSource } from "./panel-common.js";
 import {
-  composerPopStyle,
+  useComposerPopStyle,
   createComposerStore,
+  findComposerEditor,
+  focusComposerEditor,
   useComposerData,
   useComposerDismiss,
   useComposerStore,
@@ -63,7 +67,7 @@ export function setComposerSkillsOpen(open?: boolean): void {
 }
 
 /** 记录能力工具组的视口位置（在打开弹层前调用）。 */
-export function setComposerSkillsAnchor(rect: { right: number; top: number }): void {
+export function setComposerSkillsAnchor(rect: ComposerAnchor): void {
   store.setAnchor(rect);
 }
 
@@ -151,8 +155,8 @@ function SendIcon() {
  * （中性灰）；含已知口令时实心填充绿色（成功色，skp-composer-btn-active）。
  * skill 名列表读弹层写回的数据槽（按钮不再各自拉取同一份列表）；数据槽
  * 在挂载/工作区切换后由按钮兜底拉一次，弹层打开后由弹层负责刷新。
- * 草稿来自 owner props 的 InputZone input 快照（工具行随输入机状态重渲染，
- * 无需自行订阅）。
+ * 草稿由上层（client.ts 的槽条目）用 session 标准套件的 `useInput` 选择器
+ * 订阅后传入（DSH 0.3 起 `conversation.input.left` 的 owner props 为空）。
  */
 export function ComposerSkillsButton({ api, draft }: { api: CapabilityPanelApi; draft: string }) {
   const state = useComposerStore(store);
@@ -308,7 +312,7 @@ function SkillsPop({
   useInput,
   inputActions,
 }: {
-  anchor: { right: number; top: number } | undefined;
+  anchor: ComposerAnchor | undefined;
   popRef: React.RefObject<HTMLDivElement>;
   skills: ClientSkillSummary[];
   loading: boolean;
@@ -320,6 +324,7 @@ function SkillsPop({
 }) {
   // 订阅当前草稿（session 套件缺席时退化为空串，且插入动作同时被禁用，
   // 不会用空串覆盖真实草稿）。
+  const popStyle = useComposerPopStyle(popRef, anchor, 340);
   const draft = typeof useInput === "function" ? useInput((s) => (typeof s?.draft === "string" ? s.draft : "")) : "";
   // 订阅输入机相位：adjudicating/submitting 期间宿主的 submit() 会被 onEnter
   // 首行的相位守卫直接丢弃，而 setDraft 无相位守卫仍会覆盖草稿——此时"直接
@@ -330,37 +335,17 @@ function SkillsPop({
   const canInsert = typeof inputActions?.setDraft === "function";
   const canSend = canInsert && typeof inputActions?.submit === "function" && !machineBusy;
 
-  /**
-   * 从弹层自身向上找 composer 的 textarea：弹层锚点挂在 InputBar 子树内，
-   * 逐级向上取第一个包含 textarea 的祖先即 composer 卡片。相对自身元素的
-   * 作用域查询（只按标签名，不依赖宿主类名），比全局选择器稳健。
-   */
-  const findComposerTextarea = (): HTMLTextAreaElement | undefined => {
-    let node = popRef.current?.parentElement ?? null;
-    while (node !== null) {
-      const textarea = node.querySelector("textarea");
-      if (textarea instanceof HTMLTextAreaElement) return textarea;
-      node = node.parentElement;
-    }
-    return undefined;
-  };
-
   /** 把 `/name ` 追加到草稿末尾（必要时补一个分隔空格），关闭弹层并把焦点还给输入框。 */
   const onPick = (skill: ClientSkillSummary) => {
     if (!canInsert) return;
-    // 关闭弹层会卸载本组件（popRef 随之 detach），先取好 textarea 引用。
-    const textarea = findComposerTextarea();
+    // 关闭弹层会卸载本组件（popRef 随之 detach），先取好编辑器引用。
+    // 0.2 是 textarea，0.3 起是 contenteditable，统一由 findComposerEditor 处理。
+    const editor = findComposerEditor(popRef.current);
     const separator = draft.length > 0 && !/\s$/.test(draft) ? " " : "";
     inputActions.setDraft(`${draft}${separator}/${skill.name} `);
     setComposerSkillsOpen(false);
-    if (textarea !== undefined) {
-      // 等 setDraft 的受控重渲染落地后聚焦，并把光标移到草稿末尾。
-      requestAnimationFrame(() => {
-        textarea.focus();
-        const end = textarea.value.length;
-        textarea.setSelectionRange(end, end);
-      });
-    }
+    // 等 setDraft 的受控重渲染落地后聚焦，并把光标移到草稿末尾。
+    requestAnimationFrame(() => focusComposerEditor(editor));
   };
 
   /** 把 `/name ` 作为完整内容直接发送（先覆盖草稿、再提交进宿主提交流水线），并关闭弹层。 */
@@ -420,7 +405,7 @@ function SkillsPop({
       className="skp-composer-pop skp-composer-pop-skills"
       role="dialog"
       aria-label="Skills"
-      style={composerPopStyle(anchor)}
+      style={popStyle}
     >
       <div className="skp-composer-head">
         <span className="skp-composer-title">Skills</span>

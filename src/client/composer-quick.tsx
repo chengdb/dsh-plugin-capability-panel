@@ -35,14 +35,17 @@
  * 按钮无需拉取任何数据（图标恒为空心，弹层打开时才按数据修订号与工作区
  * 变化重拉列表）。
  *
- * @module @chengdb/capability-panel/client/composer-quick
+ * @module dsh-plugin-capability-panel/client/composer-quick
  */
 
 import { useEffect, useRef, useState } from "react";
 import type { CapabilityPanelApi, ClientQuickMessage } from "./api.js";
+import type { ComposerAnchor } from "./composer-common.js";
 import {
-  composerPopStyle,
+  useComposerPopStyle,
   createComposerStore,
+  findComposerEditor,
+  focusComposerEditor,
   useComposerDismiss,
   useComposerStore,
   useWorkspaceLabel,
@@ -60,7 +63,7 @@ export function setComposerQuickOpen(open?: boolean): void {
 }
 
 /** 记录能力工具组的视口位置（在打开弹层前调用）。 */
-export function setComposerQuickAnchor(rect: { right: number; top: number }): void {
+export function setComposerQuickAnchor(rect: ComposerAnchor): void {
   store.setAnchor(rect);
 }
 
@@ -229,7 +232,7 @@ function QuickPop({
   useInput,
   inputActions,
 }: {
-  anchor: { right: number; top: number } | undefined;
+  anchor: ComposerAnchor | undefined;
   popRef: React.RefObject<HTMLDivElement>;
   messages: ClientQuickMessage[];
   loading: boolean;
@@ -241,6 +244,7 @@ function QuickPop({
 }) {
   // 订阅当前草稿（session 套件缺席时退化为空串，且插入动作同时被禁用，
   // 不会用空串覆盖真实草稿）。
+  const popStyle = useComposerPopStyle(popRef, anchor, 340);
   const draft = typeof useInput === "function" ? useInput((s) => (typeof s?.draft === "string" ? s.draft : "")) : "";
   // 订阅输入机相位：adjudicating/submitting 期间宿主的 submit() 会被 onEnter
   // 首行的相位守卫直接丢弃，而 setDraft 无相位守卫仍会覆盖草稿——此时"直接
@@ -251,37 +255,17 @@ function QuickPop({
   const canInsert = typeof inputActions?.setDraft === "function";
   const canSend = canInsert && typeof inputActions?.submit === "function" && !machineBusy;
 
-  /**
-   * 从弹层自身向上找 composer 的 textarea：弹层锚点挂在 InputBar 子树内，
-   * 逐级向上取第一个包含 textarea 的祖先即 composer 卡片。相对自身元素的
-   * 作用域查询（只按标签名，不依赖宿主类名），比全局选择器稳健。
-   */
-  const findComposerTextarea = (): HTMLTextAreaElement | undefined => {
-    let node = popRef.current?.parentElement ?? null;
-    while (node !== null) {
-      const textarea = node.querySelector("textarea");
-      if (textarea instanceof HTMLTextAreaElement) return textarea;
-      node = node.parentElement;
-    }
-    return undefined;
-  };
-
   /** 把快捷消息的正文追加到草稿末尾（必要时补一个分隔空格），关闭弹层并把焦点还给输入框。 */
   const onPick = (message: ClientQuickMessage) => {
     if (!canInsert) return;
-    // 关闭弹层会卸载本组件（popRef 随之 detach），先取好 textarea 引用。
-    const textarea = findComposerTextarea();
+    // 关闭弹层会卸载本组件（popRef 随之 detach），先取好编辑器引用。
+    // 0.2 是 textarea，0.3 起是 contenteditable，统一由 findComposerEditor 处理。
+    const editor = findComposerEditor(popRef.current);
     const separator = draft.length > 0 && !/\s$/.test(draft) ? " " : "";
     inputActions.setDraft(`${draft}${separator}${message.text}`);
     setComposerQuickOpen(false);
-    if (textarea !== undefined) {
-      // 等 setDraft 的受控重渲染落地后聚焦，并把光标移到草稿末尾。
-      requestAnimationFrame(() => {
-        textarea.focus();
-        const end = textarea.value.length;
-        textarea.setSelectionRange(end, end);
-      });
-    }
+    // 等 setDraft 的受控重渲染落地后聚焦，并把光标移到草稿末尾。
+    requestAnimationFrame(() => focusComposerEditor(editor));
   };
 
   /** 把快捷消息的正文作为完整内容直接发送（先覆盖草稿、再提交进宿主提交流水线），并关闭弹层。 */
@@ -340,7 +324,7 @@ function QuickPop({
       className="skp-composer-pop skp-composer-pop-quick"
       role="dialog"
       aria-label="快捷消息"
-      style={composerPopStyle(anchor)}
+      style={popStyle}
     >
       <div className="skp-composer-head">
         <span className="skp-composer-title">快捷消息</span>

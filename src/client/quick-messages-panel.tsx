@@ -9,7 +9,7 @@
  * 复制快照，此后在本项目内独立控制）/编辑/删除；启停只出现在项目区。
  * 写入直接落配置文件，不涉及任何 session 挂载（快捷消息是纯数据）。
  *
- * @module @chengdb/capability-panel/client/quick-messages-panel
+ * @module dsh-plugin-capability-panel/client/quick-messages-panel
  */
 
 import { useMemo, useState } from "react";

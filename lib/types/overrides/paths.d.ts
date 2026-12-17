@@ -7,7 +7,7 @@
  * 都在"项目根"判定标准的标记目录里（shared/project-root.ts），天然随项目根
  * 一起被识别。
  *
- * @module @chengdb/capability-panel/overrides/paths
+ * @module dsh-plugin-capability-panel/overrides/paths
  */
 /** 声明文件的固定文件名。 */
 export declare const OVERRIDES_FILE_NAME: "capability-overrides.json";

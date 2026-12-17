@@ -13,7 +13,7 @@
  * }
  * ```
  *
- * @module @chengdb/capability-panel/quick-messages/types
+ * @module dsh-plugin-capability-panel/quick-messages/types
  */
 /** 一条快捷消息所在的作用域。 */
 export type QuickScope = "project" | "global";

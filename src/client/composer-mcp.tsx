@@ -23,13 +23,14 @@
  * （.agents/capability-overrides.json，兼容旧位置 `.dsh`，其他项目不受影响），不翻全局配置。
  * 宿主在写操作后自动重挂受影响 session 的连接——不是会话内的临时开关。
  *
- * @module @chengdb/capability-panel/client/composer-mcp
+ * @module dsh-plugin-capability-panel/client/composer-mcp
  */
 
 import { useEffect, useRef, useState } from "react";
 import type { CapabilityPanelApi, ClientMcpList, ClientMcpServer, OpResult } from "./api.js";
+import type { ComposerAnchor } from "./composer-common.js";
 import {
-  composerPopStyle,
+  useComposerPopStyle,
   createComposerStore,
   useComposerData,
   useComposerDismiss,
@@ -55,7 +56,7 @@ export function refreshComposerMcp(): void {
 }
 
 /** 记录能力工具组的视口位置（在打开弹层前调用）。 */
-export function setComposerMcpAnchor(rect: { right: number; top: number }): void {
+export function setComposerMcpAnchor(rect: ComposerAnchor): void {
   store.setAnchor(rect);
 }
 
@@ -198,6 +199,7 @@ export function ComposerMcpOverlay({ api }: { api: CapabilityPanelApi }) {
   const [error, setError] = useState<string | undefined>(undefined);
   const [busyRow, setBusyRow] = useState<string | undefined>(undefined);
   const popRef = useRef<HTMLDivElement>(null);
+  const popStyle = useComposerPopStyle(popRef, state.anchor);
 
   // Esc 关闭 + 点击弹层外部关闭（捕获阶段只关闭、不拦截该次点击）。
   useComposerDismiss(store, state.open, popRef, ".skp-composer-btn-mcp");
@@ -281,7 +283,7 @@ export function ComposerMcpOverlay({ api }: { api: CapabilityPanelApi }) {
       className="skp-composer-pop"
       role="dialog"
       aria-label="MCP 服务器"
-      style={composerPopStyle(state.anchor)}
+      style={popStyle}
     >
       <div className="skp-composer-head">
         <span className="skp-composer-title">MCP 服务器</span>

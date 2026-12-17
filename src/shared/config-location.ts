@@ -7,7 +7,7 @@
  * 提供文件名与基目录（项目根 / agents-home / dsh-home），管理器用
  * `locateConfigFile` 拿到 `{ writeFile, readFile, legacyFiles }` 三元组。
  *
- * @module @chengdb/capability-panel/shared/config-location
+ * @module dsh-plugin-capability-panel/shared/config-location
  */
 
 import { existsSync } from "node:fs";

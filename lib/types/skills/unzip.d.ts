@@ -14,7 +14,7 @@
  * 与 `src/client/unzip.ts` 是同一格式的两个环境实现：这里同步 + zlib，
  * 客户端异步 + DecompressionStream。
  *
- * @module @chengdb/capability-panel/skills/unzip
+ * @module dsh-plugin-capability-panel/skills/unzip
  */
 /** 解压出的一个文件条目（posix 相对路径 + 字节内容）。 */
 export interface UnzipEntry {

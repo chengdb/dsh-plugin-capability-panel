@@ -35,16 +35,14 @@
  * 按钮无需拉取任何数据（图标恒为空心，弹层打开时才按数据修订号与工作区
  * 变化重拉列表）。
  *
- * @module @chengdb/capability-panel/client/composer-quick
+ * @module dsh-plugin-capability-panel/client/composer-quick
  */
 import type { CapabilityPanelApi } from "./api.js";
+import type { ComposerAnchor } from "./composer-common.js";
 /** 切换（或显式设置）弹层开合；打开时 bump token 触发弹层重拉。 */
 export declare function setComposerQuickOpen(open?: boolean): void;
 /** 记录能力工具组的视口位置（在打开弹层前调用）。 */
-export declare function setComposerQuickAnchor(rect: {
-    right: number;
-    top: number;
-}): void;
+export declare function setComposerQuickAnchor(rect: ComposerAnchor): void;
 /**
  * 聊天气泡按钮：点击开合弹层。图标恒为空心描边（中性灰），不做启用态
  * 实心/变绿（skp-composer-btn-active）；打开时仅由按钮自身类切换背景与

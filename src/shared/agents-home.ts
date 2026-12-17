@@ -5,7 +5,7 @@
  * 与 skills/roots.ts 的 `userAgentsSkillsDir` 同口径，供 quick-messages / mcp
  * 两个域的全局配置文件定位复用，避免各处重复实现同一份解析。
  *
- * @module @chengdb/capability-panel/shared/agents-home
+ * @module dsh-plugin-capability-panel/shared/agents-home
  */
 
 import { homedir } from "node:os";

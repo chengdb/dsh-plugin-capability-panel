@@ -25,7 +25,7 @@
  *   - 面板的写操作调用 {@link McpLoader.reload}，dispose 掉受影响 session
  *     的旧挂载并重新挂载。
  *
- * @module @chengdb/capability-panel/mcp/loader
+ * @module dsh-plugin-capability-panel/mcp/loader
  */
 
 import { locateConfigFile } from "../shared/config-location.js";

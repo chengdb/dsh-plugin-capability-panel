@@ -14,7 +14,7 @@
  * 与 `src/client/unzip.ts` 是同一格式的两个环境实现：这里同步 + zlib，
  * 客户端异步 + DecompressionStream。
  *
- * @module @chengdb/capability-panel/skills/unzip
+ * @module dsh-plugin-capability-panel/skills/unzip
  */
 
 import { inflateRawSync } from "node:zlib";

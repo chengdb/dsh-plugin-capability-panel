@@ -1,0 +1,14 @@
+{
+  // 宿主侧（Node）编译配置。
+  //
+  // 为什么要跟 tsconfig.json 分开：`src/client.ts` 是**客户端 bundle 的打包入口**，
+  // 由 tsdown 产出一个 `window.__ModuleLoader__.load(...)` 包裹的 CJS 文件
+  // `lib/client.js`。而 tsc 会把它编译成 ESM 版 `lib/client.js` —— 两者输出路径
+  // 完全相同，tsc 一跑就把 tsdown 的产物覆盖成加载器不认的 ESM，插件在浏览器里
+  // 直接加载失败（曾真实发生：bundle 从 231KB 缩成 15KB，侧栏按钮消失）。
+  //
+  // 因此 tsc 只编译宿主侧，客户端入口交给 tsdown 独占。
+  // 客户端源码的类型检查仍由 `tsconfig.json`（`pnpm run typecheck`）覆盖。
+  "extends": "./tsconfig.json",
+  "exclude": ["src/client.ts"]
+}

@@ -1,6 +1,24 @@
 {
-  "name": "@chengdb/capability-panel",
+  "name": "dsh-plugin-capability-panel",
   "description": "dsh plugin: browse and manage project-level and global capabilities (skills, MCP servers, …) from the web GUI",
+  "keywords": [
+    "dsh",
+    "deepseek-harness",
+    "plugin",
+    "capability",
+    "skills",
+    "mcp",
+    "web-gui"
+  ],
+  "homepage": "https://github.com/HelloQingTao/dsh-plugin-capability-panel#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/HelloQingTao/dsh-plugin-capability-panel.git"
+  },
+  "bugs": {
+    "url": "https://github.com/HelloQingTao/dsh-plugin-capability-panel/issues"
+  },
+  "author": "程小白丶 <fengyn1211@163.com>",
   "version": "1.1.1",
   "type": "module",
   "main": "lib/index.js",
@@ -35,44 +53,44 @@
   },
   "files": [
     "lib",
-    "cordis.patch.yml"
+    "cordis.patch.yml",
+    "docs/screenshots"
   ],
   "dependencies": {
     "yaml": "^2.4.2",
-    "@deepseek-ai/dsh-home-paths": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-mcp-client": "^0.2.0-rc.1"
+    "@deepseek-ai/dsh-home-paths": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-mcp-client": "0.3.0-rc.2"
   },
   "scripts": {
-    "build": "pnpm run host && pnpm run bundle",
-    "host": "tsc -p tsconfig.json",
+    "build": "pnpm run host && pnpm run bundle && pnpm run verify",
+    "host": "tsc -p tsconfig.host.json",
     "bundle": "tsdown",
-    "watch": "tsc -p tsconfig.json --watch",
+    "watch": "tsc -p tsconfig.host.json --watch",
+    "verify": "node scripts/verify-bundle.mjs",
     "typecheck": "tsc --noEmit"
   },
   "peerDependencies": {
     "@deepseek-ai/cordis": "~4.0.4",
-    "@deepseek-ai/dsh-api-remotes": ">=0.2.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-client-connection": ">=0.2.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-client-locale": ">=0.2.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-client-ui-primitives": ">=0.2.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-client-ui-renderer": ">=0.2.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-client-ui-slots": ">=0.2.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-invariants": ">=0.2.0-rc.1 <0.4.0-0",
-    "@deepseek-ai/dsh-skill": ">=0.2.0-rc.1 <0.4.0-0",
+    "@deepseek-ai/dsh-api-remotes": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-connection": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-locale": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-primitives": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-renderer": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-client-ui-slots": ">=0.3.0-rc.2 <0.4.0-0",
+    "@deepseek-ai/dsh-skill": ">=0.3.0-rc.2 <0.4.0-0",
     "react": "^18.2.0"
   },
   "devDependencies": {
     "@deepseek-ai/cordis": "~4.0.4",
-    "@deepseek-ai/dsh-api-remotes": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-connection": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-locale": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-primitives": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-renderer": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-client-ui-slots": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-home-paths": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-invariants": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-mcp-client": "^0.2.0-rc.1",
-    "@deepseek-ai/dsh-skill": "^0.2.0-rc.1",
+    "@deepseek-ai/dsh-api-remotes": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-connection": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-locale": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-primitives": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-renderer": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-client-ui-slots": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-home-paths": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-mcp-client": "0.3.0-rc.2",
+    "@deepseek-ai/dsh-skill": "0.3.0-rc.2",
     "@types/node": "^22.20.1",
     "@types/react": "~18.3.1",
     "react": "^18.2.0",
@@ -80,5 +98,8 @@
     "tsdown": "^0.22.2",
     "typescript": "^5.6.0"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "publishConfig": {
+    "access": "public"
+  }
 }

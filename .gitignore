@@ -9,3 +9,8 @@ notes/
 .mcp.json
 .agents
 .dsh
+# 临时文件（脚本/截图/日志，按用户规矩集中放 temp/）
+temp/
+
+# playwright-cli 本地状态
+.playwright-cli/

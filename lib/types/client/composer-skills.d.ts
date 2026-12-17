@@ -33,26 +33,25 @@
  * 两个入口是两棵独立的 React 树，开合状态与**列表数据**用模块级存储共享
  * （见 composer-common.ts）：弹层打开时拉取 skill 列表并写回存储的数据槽，
  * 按钮直接从数据槽派生"草稿含口令"状态，避免两棵树各拉一次同一份列表。
- * 按钮的"草稿含 skill 口令"状态随数据修订号（打开弹层）与 owner props 的
- * input 快照（草稿每次编辑都会重渲染工具行）更新。
+ * 按钮的"草稿含 skill 口令"状态随数据修订号（打开弹层）与 session 标准
+ * 套件注入的 `useInput((s) => s.draft)` 订阅更新（草稿每次编辑都会重渲染
+ * 工具行；DSH 0.3 起该槽的 owner props 为空，不再有 `input` 快照）。
  *
- * @module @chengdb/capability-panel/client/composer-skills
+ * @module dsh-plugin-capability-panel/client/composer-skills
  */
 import type { CapabilityPanelApi } from "./api.js";
+import type { ComposerAnchor } from "./composer-common.js";
 /** 切换（或显式设置）弹层开合；打开时 bump token 触发弹层重拉。 */
 export declare function setComposerSkillsOpen(open?: boolean): void;
 /** 记录能力工具组的视口位置（在打开弹层前调用）。 */
-export declare function setComposerSkillsAnchor(rect: {
-    right: number;
-    top: number;
-}): void;
+export declare function setComposerSkillsAnchor(rect: ComposerAnchor): void;
 /**
  * 闪电图标按钮：点击开合弹层。草稿不含已知 `/skill` 口令时空心描边
  * （中性灰）；含已知口令时实心填充绿色（成功色，skp-composer-btn-active）。
  * skill 名列表读弹层写回的数据槽（按钮不再各自拉取同一份列表）；数据槽
  * 在挂载/工作区切换后由按钮兜底拉一次，弹层打开后由弹层负责刷新。
- * 草稿来自 owner props 的 InputZone input 快照（工具行随输入机状态重渲染，
- * 无需自行订阅）。
+ * 草稿由上层（client.ts 的槽条目）用 session 标准套件的 `useInput` 选择器
+ * 订阅后传入（DSH 0.3 起 `conversation.input.left` 的 owner props 为空）。
  */
 export declare function ComposerSkillsButton({ api, draft }: {
     api: CapabilityPanelApi;

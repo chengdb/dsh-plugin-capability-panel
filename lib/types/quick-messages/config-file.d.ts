@@ -7,7 +7,7 @@
  *
  * 磁盘形状：`{ "messages": { "<名称>": { "text": "...", "disabled": true? } } }`。
  *
- * @module @chengdb/capability-panel/quick-messages/config-file
+ * @module dsh-plugin-capability-panel/quick-messages/config-file
  */
 import type { QuickMessageEntry } from "./types.js";
 export { validateQuickMessage } from "./entry-util.js";

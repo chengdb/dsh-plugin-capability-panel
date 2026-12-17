@@ -9,7 +9,7 @@
  * 与 skills / mcp 两个域共用同一套"项目根"判定口径
  * （shared/project-root.ts 的 findProjectRoot）。
  *
- * @module @chengdb/capability-panel/quick-messages/paths
+ * @module dsh-plugin-capability-panel/quick-messages/paths
  */
 /** 快捷消息配置文件的固定文件名。 */
 export declare const QUICK_MESSAGES_FILE_NAME: "quick-messages.json";

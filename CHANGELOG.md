@@ -5,6 +5,36 @@
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-17
+
+### 适配
+
+- **DSH 0.3.0-rc.2**：`peerDependencies` / `dependencies` 全部抬到
+  `>=0.3.0-rc.2 <0.4.0-0`；移除已不再发布的 `dsh-invariants` 依赖。
+- **工作区 / 会话定位改用新接口**：0.3 移除了 `workspaces.list` 快照里的
+  `recentWorkspaceId` 与 `sessions.list` 的 `current` 字段，改为读
+  `uiSession.adapter.current` 并订阅切换事件；工作区列表改读
+  `workspaces.list.getSnapshot().items`。
+- **宿主 RPC 通道改用 `webServer.register`**：`connection.rpc.handle` 在
+  0.3 的宿主侧拿不到 webServer，通道改为 `{ kind: "prefix", auth: "required" }`
+  注册。
+
+### 修复
+
+- **输入框三个弹层（快捷消息 / Skills / MCP）被左侧栏遮挡**：弹层原来右对齐，
+  宽度 280/340 使左缘落进左侧栏底下（侧栏在更高层叠上下文，抬 z-index 无效）。
+  现在实测弹层与锚点矩形后动态决定向左还是向右展开，空间不足时自动右移。
+- **弹层飞出视口右下角**：宿主在输入框外层有 `transform` 祖先，`position:fixed`
+  的包含块因此不是视口，按 `window.innerWidth/innerHeight` 算出的位置整体偏移。
+  改为「稳定基准位 + 实测 rect + `transform` 补差」两段式定位。
+- **弹层输入框失焦**（contenteditable 焦点缺陷）。
+
+### 变更
+
+- 包名由 `@chengdb/capability-panel` 改为 `dsh-plugin-capability-panel`，发布到 npm。
+- 补充 `repository` / `homepage` / `bugs` / `keywords` / `author` 元数据；
+  `files` 增加 `docs/screenshots`，npm 页面与 README 截图不再裂图。
+
 ## [1.1.0] - 2026-09-29
 
 ### 修复
@@ -213,9 +243,10 @@
   输出总量上限（对接入的压缩包上限之下再拦一层"膨胀内存"），并修复
   数据区越界被静默截断、短归档负面偏移读越界的问题（zip bomb 防护）。
 
-[Unreleased]: https://github.com/chengdb/dsh-plugin-capability-panel/compare/v1.1.0...master
-[1.1.0]: https://github.com/chengdb/dsh-plugin-capability-panel/compare/v1.0.2...v1.1.0
-[1.0.2]: https://github.com/chengdb/dsh-plugin-capability-panel/compare/v1.0.1...v1.0.2
-[1.0.1]: https://github.com/chengdb/dsh-plugin-capability-panel/compare/v1.0.0...v1.0.1
-[1.0.0]: https://github.com/chengdb/dsh-plugin-capability-panel/compare/v0.8.0...v1.0.0
-[0.8.0]: https://github.com/chengdb/dsh-plugin-capability-panel/releases/tag/v0.8.0
+[Unreleased]: https://github.com/HelloQingTao/dsh-plugin-capability-panel/compare/v1.1.1...master
+[1.1.1]: https://github.com/HelloQingTao/dsh-plugin-capability-panel/compare/v1.1.0...v1.1.1
+[1.1.0]: https://github.com/HelloQingTao/dsh-plugin-capability-panel/compare/v1.0.2...v1.1.0
+[1.0.2]: https://github.com/HelloQingTao/dsh-plugin-capability-panel/compare/v1.0.1...v1.0.2
+[1.0.1]: https://github.com/HelloQingTao/dsh-plugin-capability-panel/compare/v1.0.0...v1.0.1
+[1.0.0]: https://github.com/HelloQingTao/dsh-plugin-capability-panel/compare/v0.8.0...v1.0.0
+[0.8.0]: https://github.com/HelloQingTao/dsh-plugin-capability-panel/releases/tag/v0.8.0

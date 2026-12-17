@@ -10,7 +10,7 @@
  * 点击后在其上方弹出锚定浮层面板。纯增量——不遮蔽任何内置 UI，也不绑定
  * 任何 session。
  *
- * @module @chengdb/capability-panel/client
+ * @module dsh-plugin-capability-panel/client
  */
 
 import { createElement } from "react";
@@ -60,7 +60,7 @@ const en: Record<keyof typeof zh, string> = {
 };
 
 /** 客户端强依赖的服务。 */
-export const inject = ["connection", "slots", "locale", "workspaces"];
+export const inject = ["connection", "slots", "locale", "workspaces", "uiSession"];
 
 /**
  * 客户端插件主体：注入样式、注册 locale、构造传输适配器、注册侧栏入口。
@@ -126,6 +126,10 @@ export function apply(ctx: any) {
   const unsubWorkspaces = ctx.get("workspaces")?.list?.subscribe?.(onGraphChange);
   if (typeof unsubSessions === "function") disposers.push(unsubSessions);
   if (typeof unsubWorkspaces === "function") disposers.push(unsubWorkspaces);
+  // 0.3 上"当前会话"由 uiSession 发布，切换会话要单独订阅，否则面板的
+  // "项目"作用域会停在切走前的那个工作区。
+  const unsubCurrentSession = subscribeCurrentSession(ctx, onGraphChange);
+  if (typeof unsubCurrentSession === "function") disposers.push(unsubCurrentSession);
 
   // 注册侧栏底部入口（Settings 旁的按钮，点击切换 popover）。
   // `sidebar.footer.action` 是根作用域列表槽（replace-risk "none"）：
@@ -145,22 +149,31 @@ export function apply(ctx: any) {
   // Skills 快捷输入（见 composer-skills.tsx）与 MCP 快捷开关（见
   // composer-mcp.tsx）三个按钮合并在同一个 `conversation.input.left` 条目里
   // （圆角容器 + 2px 间距，视觉上是一个按钮组），顺序与面板域 Tab 一致：
-  // 快捷消息 / Skills / MCP。按钮从 owner props（InputZone）读 input
-  // 草稿快照；三个弹层仍分别注册在 `conversation.input.overlay`，开合状态
+  // 快捷消息 / Skills / MCP。DSH 0.3 起 `conversation.input.left` 的 owner
+  // props 为空（0.2 的 `input` 快照已移除），草稿改从 session 标准套件注入
+  // 的 `useInput` 选择器钩子读取；三个弹层仍分别注册在
+  // `conversation.input.overlay`，开合状态
   // 各自独立、外部点击互斥关闭。Skills 与快捷消息弹层从 session 标准套件
   // 读 useInput / inputActions：Skills 点击某行把 `/name ` 追加进草稿（宿主
   // ui-skill '/' 源的同款口令形式），快捷消息点击把正文追加进草稿。
   if (ctx.slots?.inject && ctx.slots.register) {
     const disposeTools = ctx.slots.inject("conversation.input.left", () =>
-      ctx.slots.register({ name: "conversation.input.left", id: "capability-panel-tools", order: 10, label: "能力工具" }, (props: any) =>
-        createElement(
+      ctx.slots.register({ name: "conversation.input.left", id: "capability-panel-tools", order: 10, label: "能力工具" }, (props: any) => {
+        // `useInput` 由 session 标准套件按 binding.hooks 注入（标准钩子名为
+        // `use` + 首字母大写，即 hooks: ["input"] → useInput）。该 prop 在
+        // 同一个槽绑定上恒定存在或恒定缺失，因此这里的分支不会在两次渲染
+        // 之间翻转，符合 Hooks 调用顺序要求。
+        const useInput: ((sel: (s: { draft?: string }) => string) => string) | undefined =
+          typeof props?.useInput === "function" ? props.useInput : undefined;
+        const draft = useInput === undefined ? "" : useInput((s) => (typeof s?.draft === "string" ? s.draft : ""));
+        return createElement(
           "div",
           { className: "skp-composer-tools" },
           ComposerQuickButton(),
-          ComposerSkillsButton({ api, draft: typeof props?.input?.draft === "string" ? props.input.draft : "" }),
+          ComposerSkillsButton({ api, draft }),
           ComposerMcpButton({ api }),
-        ),
-      ),
+        );
+      }),
     );
     if (typeof disposeTools === "function") disposers.push(disposeTools);
     const disposeSkillsOverlay = ctx.slots.inject("conversation.input.overlay", () =>
@@ -217,11 +230,10 @@ export function apply(ctx: any) {
  * `recentWorkspaceId` / `baselinesReady`。
  */
 function currentWorkspaceCwd(ctx: any): string | undefined {
-  let current: string | undefined;
+  const current = currentSessionId(ctx);
   try {
     const sessions = ctx.get("sessions");
     const snap = sessions?.list?.getSnapshot?.();
-    current = snap?.current;
     if (typeof current === "string") {
       const cwd = snap?.byId?.[current]?.cwd;
       if (typeof cwd === "string" && cwd.length > 0) return cwd;
@@ -237,12 +249,49 @@ function currentWorkspaceCwd(ctx: any): string | undefined {
       const owned = items.find((w) => w.sessionIds?.includes?.(current));
       if (owned?.path) return owned.path;
     }
+    // DSH 0.2 的 workspaces 快照带 recentWorkspaceId；0.3 已移除该字段，
+    // 这里保留兼容读取，缺失时直接退到第一个工作区。
     const recent = workspaces?.list?.getSnapshot?.()?.recentWorkspaceId;
     if (typeof recent === "string") {
       const item = items.find((w) => w.workspaceId === recent);
       if (item?.path) return item.path;
     }
     return items[0]?.path;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * 读取"当前会话"的 id。
+ *
+ * DSH 0.2 的 `sessions.list` 快照自带 `current` 字段；0.3 移除了它，
+ * 当前会话改由 `uiSession.adapter.current`（HostObservable<StandardSourceBinding>，
+ * `value.key` 就是 SessionId）发布。两条路径都试，旧宿主仍能工作。
+ */
+function currentSessionId(ctx: any): string | undefined {
+  try {
+    const legacy = ctx.get("sessions")?.list?.getSnapshot?.()?.current;
+    if (typeof legacy === "string") return legacy;
+  } catch {
+    /* sessions 服务可能缺席 */
+  }
+  try {
+    const source = ctx.get("uiSession")?.adapter?.current;
+    const key = source?.value?.key ?? source?.getSnapshot?.()?.key;
+    if (typeof key === "string" && key.length > 0) return key;
+  } catch {
+    /* uiSession 服务可能缺席 */
+  }
+  return undefined;
+}
+
+/** 当前会话绑定源的订阅句柄（0.3 才有；0.2 返回 undefined）。 */
+function subscribeCurrentSession(ctx: any, listener: () => void): (() => void) | undefined {
+  try {
+    const source = ctx.get("uiSession")?.adapter?.current;
+    if (typeof source?.subscribe !== "function") return undefined;
+    return source.subscribe(listener);
   } catch {
     return undefined;
   }

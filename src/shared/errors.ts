@@ -5,7 +5,7 @@
  * 的不是 Error（如 `throw "string"` / `throw 123`），会拼出 `errors: [undefined]`，
  * 经 RPC 序列化后变成 `[null]` 落到客户端。统一从这里取文案，杜绝该问题。
  *
- * @module @chengdb/capability-panel/shared/errors
+ * @module dsh-plugin-capability-panel/shared/errors
  */
 
 /** 把任意抛出的值归一成字符串文案：Error 取 message，其余 String(error)。 */

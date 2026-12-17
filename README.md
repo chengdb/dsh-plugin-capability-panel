@@ -1,4 +1,4 @@
-# @chengdb/capability-panel
+# dsh-plugin-capability-panel
 
 一个 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）插件：
 在 Web GUI 里**可视化管理项目的全部能力**——Skills、MCP 服务器、快捷消息，
@@ -226,23 +226,23 @@ watcher + 目录重发布原生生效（下一步即注入/剔除），没有写
 
 ## 安装
 
-安装最新 release（推荐，版本钉死）：
+从 npm 安装（推荐）：
 
 ```powershell
-dsh plugin --profile web add "github:chengdb/dsh-plugin-capability-panel#v1.1.0"
+dsh plugin --profile web add dsh-plugin-capability-panel
 dsh web        # 打开 Web GUI，侧栏底部可见「能力面板」
 ```
 
-跟随 `master` 最新代码（无 release 时可临时用）：
+也可以直接指向仓库某个版本：
 
 ```powershell
-dsh plugin --profile web add "github:chengdb/dsh-plugin-capability-panel#master"
+dsh plugin --profile web add "github:HelloQingTao/dsh-plugin-capability-panel#v1.1.1"
 ```
 
 ## 卸载
 
 ```powershell
-dsh plugin --profile web remove @chengdb/capability-panel
+dsh plugin --profile web remove dsh-plugin-capability-panel
 ```
 
 移除后重新运行 `dsh web` 即可，侧栏入口与输入框工具组随之消失。卸载**不会**触碰

@@ -5,7 +5,7 @@
  * 文件为空"宽容（视为无引用），但对"JSON 格式非法 / 域表不是对象"抛出
  * 带文件名的错误，让面板能明确展示问题。
  *
- * @module @chengdb/capability-panel/imports/config-file
+ * @module dsh-plugin-capability-panel/imports/config-file
  */
 import { type ImportsSet } from "./types.js";
 /** 一份全空的引用声明。 */
